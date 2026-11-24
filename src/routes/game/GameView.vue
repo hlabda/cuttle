@@ -81,7 +81,8 @@
                         :rank="card.rank ?? undefined"
                         :is-revealed="card.isRevealed"
                         :data-opponent-hand-card="card.isHidden ? '' : `${card.rank}-${card.suit}`"
-                        :class="opponentHandCardClass"
+                        class="opponent-hand-card"
+                        animate-flip
                       />
                     </TransitionGroup>
                   </v-slide-group>
@@ -99,7 +100,8 @@
                     :rank="card.rank ?? undefined"
                     :is-revealed="card.isRevealed"
                     :data-opponent-hand-card="card.isHidden ? '' : `${card.rank}-${card.suit}`"
-                    :class="opponentHandCardClass"
+                    class="opponent-hand-card"
+                    animate-flip
                   />
                 </TransitionGroup>
               </div>
@@ -730,14 +732,6 @@ export default {
       }
       return null;
     },
-    showOpponentHand() {
-      return this.gameStore.showOpponentHand;
-    },
-    opponentHandCardClass() {
-      return this.showOpponentHand ?
-        'opponent-hand-card-revealed' :
-        'opponent-card-back-wrapper opponent-hand-card mx-2';
-    },
   },
   watch: {
     logs: function () {
@@ -1170,8 +1164,9 @@ export default {
     height: 100%;
     background: rgba(0, 0, 0, 0.46);
 
-    & .opponent-hand-card-revealed {
-      transform: scale(0.8);
+    // Hidden and revealed cards share one slot size, so each flips where it sits
+    & .opponent-hand-card {
+      scale: 0.8;
     }
     // Room for the slide-up animation, so the slide group doesn't cut off a card entering or leaving
     & :deep(.v-slide-group) {
@@ -1186,18 +1181,6 @@ export default {
       position: relative;
       height: 100%;
       width: 100%;
-      transform: rotate(180deg);
-
-      & .opponent-card-back-wrapper {
-        height: 90%;
-        width: 7vw;
-        display: inline-block;
-        position: relative;
-        & .opponent-card-back {
-          height: 100%;
-          width: 100%;
-        }
-      }
     }
   }
 }
@@ -1602,6 +1585,10 @@ export default {
   #opponent-hand {
     & #opponent-hand-cards {
       height: 80%;
+      & .opponent-hand-card {
+        width: calc(10vh / 1.45);
+        max-height: 10vh;
+      }
     }
   }
   .player-cards-container {
