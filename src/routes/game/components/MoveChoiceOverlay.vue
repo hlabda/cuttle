@@ -314,6 +314,9 @@ export default {
 </script>
 
 <style scoped lang="scss">
+@use 'sass:map';
+@use 'vuetify/settings' as vuetify;
+
 #move-choice-overlay {
   contain: var(--contain-isolated);
 
@@ -321,7 +324,7 @@ export default {
     width: 85%;
   }
 }
-@media (max-width: 600px) {
+@media #{map.get(vuetify.$display-breakpoints, 'xs')} {
   #options-wrapper {
     flex-direction: column;
     align-items: center;

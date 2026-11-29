@@ -177,11 +177,15 @@ function openDialog(e) {
 </script>
 
 <style lang="scss" scoped>
+@use 'sass:map';
+@use 'vuetify/settings' as vuetify;
+
 #scrap {
     position: relative;
     margin: 10px;
-    height: 29vh;
-    width: calc(29vh / 1.3);
+    // Sized like the deck so it stays in its column
+    height: min(29vh, calc((25vw - 20px) * 1.3));
+    width: min(calc(29vh / 1.3), calc(25vw - 20px));
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -290,14 +294,14 @@ function openDialog(e) {
   rotate: 0 1 0 -90deg;
 }
 
-@media (max-width: 960px) and (orientation: landscape) {
+@media #{map.get(vuetify.$display-breakpoints, 'sm-and-down')} and (orientation: landscape) {
    #scrap #scrap-header {
       font-size: 18px;
       line-height: 18px;
     }
 }
 
-@media (max-width: 600px) {
+@media #{map.get(vuetify.$display-breakpoints, 'xs')} {
   #scrap {
     height: 13vh;
     width: calc(13vh / 1.3);

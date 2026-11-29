@@ -3,6 +3,17 @@ import { Card } from '../../fixtures/cards';
 
 const { _ } = Cypress;
 
+// Wait until nothing inside the element is still sliding or flipping into place
+const waitForTransitions = (selector) => {
+  cy.get(selector).should(($element) => {
+    // The game runs in its own window, so use that window's CSSTransition for instanceof
+    const { CSSTransition } = $element[0].ownerDocument.defaultView;
+    const moving = $element[0].getAnimations({ subtree: true })
+      .filter((animation) => animation instanceof CSSTransition);
+    expect(moving, `${selector} transitions still running`).to.have.length(0);
+  });
+};
+
 const overflowViewports = [
   { name: 'mobile', width: 375, height: 667 },
   { name: 'tablet', width: 700, height: 800 },
@@ -109,13 +120,7 @@ describe('Game View Layout', () => {
         cy.loadGameFixture(0, fixture);
         cy.get(cards).should('have.length', fullOpponentHand.length);
         // Measure only once the cards have finished sliding and flipping into place
-        cy.get('#opponent-hand-cards').should(($hand) => {
-          // The game runs in its own window, so use that window's CSSTransition for instanceof
-          const { CSSTransition } = $hand[0].ownerDocument.defaultView;
-          const moving = $hand[0].getAnimations({ subtree: true })
-            .filter((animation) => animation instanceof CSSTransition);
-          expect(moving, 'opponent hand transitions still running').to.have.length(0);
-        });
+        waitForTransitions('#opponent-hand-cards');
 
         cy.document().then((document) => {
           const scoreTop = document.querySelector('#opponent-score').getBoundingClientRect().top;
@@ -132,6 +137,99 @@ describe('Game View Layout', () => {
           // A full hand must never make the page scroll sideways
           expect(document.documentElement.scrollWidth).to.equal(document.documentElement.clientWidth);
         });
+      });
+    });
+  });
+
+  // A busy board just short of a win
+  const busyBoardFixture = {
+    p0Hand: [
+      Card.ACE_OF_CLUBS,
+      Card.TWO_OF_CLUBS,
+      Card.THREE_OF_CLUBS,
+      Card.FOUR_OF_CLUBS,
+      Card.FIVE_OF_CLUBS,
+      Card.SIX_OF_CLUBS,
+      Card.SEVEN_OF_CLUBS,
+      Card.NINE_OF_CLUBS,
+    ],
+    p0Points: [ Card.TEN_OF_CLUBS, Card.SIX_OF_SPADES, Card.ACE_OF_SPADES, Card.THREE_OF_SPADES ],
+    p0FaceCards: [ Card.QUEEN_OF_CLUBS, Card.EIGHT_OF_CLUBS ],
+    p1Hand: fullOpponentHand,
+    p1Points: [ Card.TEN_OF_HEARTS, Card.NINE_OF_DIAMONDS, Card.ACE_OF_DIAMONDS ],
+    p1FaceCards: [ Card.QUEEN_OF_DIAMONDS, Card.EIGHT_OF_HEARTS ],
+    scrap: [ Card.ACE_OF_HEARTS, Card.TWO_OF_SPADES, Card.THREE_OF_HEARTS ],
+  };
+  // Devices in both orientations, the phone/tablet boundary, and short wide windows
+  const resizeSteps = [
+    [ 'macbook-16' ],
+    [ 'ipad-2', 'landscape' ],
+    [ 'ipad-2', 'portrait' ],
+    [ 600, 800 ],
+    [ 'iphone-xr', 'portrait' ],
+    [ 'iphone-se2', 'portrait' ],
+    [ 'iphone-se2', 'landscape' ],
+    [ 1280, 500 ],
+    [ 1600, 400 ],
+    [ 'macbook-13' ],
+  ];
+  // Allowance for sub-pixel rounding in the browser's layout
+  const tolerance = 1;
+
+  it('Keeps the whole board on screen while the window is resized', () => {
+    cy.loadGameFixture(0, busyBoardFixture);
+
+    resizeSteps.forEach((size) => {
+      const screen = size.join(' ');
+      cy.viewport(...size);
+      waitForTransitions('#game-view-wrapper');
+
+      cy.document().should((document) => {
+        const boxes = (selector) => [ ...document.querySelectorAll(selector) ]
+          .map((element) => element.getBoundingClientRect());
+        const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+        const { clientWidth, clientHeight, scrollWidth, scrollHeight } = document.documentElement;
+
+        // The page never scrolls
+        expect(scrollWidth, `${screen}: page width`).to.equal(clientWidth);
+        expect(scrollHeight, `${screen}: page height`).to.equal(clientHeight);
+
+        // Everything the player reads or clicks stays inside the window
+        [
+          '#deck',
+          '#scrap',
+          '#player-hand-cards',
+          '#opponent-score > *',
+          '#player-score > *',
+          '[data-player-point-card] img',
+          '[data-player-face-card] img',
+          '[data-opponent-point-card] img',
+          '[data-opponent-face-card] img',
+        ].forEach((selector) => {
+          boxes(selector).forEach(({ left, top, right, bottom }) => {
+            expect(left, `${screen}: ${selector} left edge`).to.be.at.least(-tolerance);
+            expect(top, `${screen}: ${selector} top edge`).to.be.at.least(-tolerance);
+            expect(right, `${screen}: ${selector} right edge`).to.be.at.most(clientWidth + tolerance);
+            expect(bottom, `${screen}: ${selector} bottom edge`).to.be.at.most(clientHeight + tolerance);
+          });
+        });
+
+        // Neither score line is covered by the hand next to it
+        const opponentHandBottom = box('#opponent-hand-cards').bottom;
+        boxes('#opponent-score > *').forEach(({ top }) => {
+          expect(top, `${screen}: opponent score below the opponent hand`).to.be.at.least(opponentHandBottom - tolerance);
+        });
+        const playerHandTop = box('#player-hand-cards').top;
+        boxes('#player-score > *').forEach(({ bottom }) => {
+          expect(bottom, `${screen}: player score above the player hand`).to.be.at.most(playerHandTop + tolerance);
+        });
+
+        // History title stays above its logs (phones have no history panel)
+        const historyTitle = document.querySelector('.history-title');
+        if (historyTitle) {
+          const titleBottom = historyTitle.getBoundingClientRect().bottom;
+          expect(titleBottom, `${screen}: history title above its logs`).to.be.at.most(box('#history-logs').top + tolerance);
+        }
       });
     });
   });

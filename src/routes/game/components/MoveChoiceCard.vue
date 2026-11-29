@@ -87,6 +87,9 @@ export default {
 </script>
 
 <style scoped lang="scss">
+@use 'sass:map';
+@use 'vuetify/settings' as vuetify;
+
 .pointer {
   cursor: pointer;
 }
@@ -106,7 +109,7 @@ p {
   text-align: center;
 }
 
-@media (max-width: 600px) {
+@media #{map.get(vuetify.$display-breakpoints, 'xs')} {
   .move-choice-card {
     margin-bottom: 16px;
   }

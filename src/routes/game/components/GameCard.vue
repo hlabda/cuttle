@@ -228,6 +228,9 @@ export default {
 };
 </script>
 <style scoped lang="scss">
+@use 'sass:map';
+@use 'vuetify/settings' as vuetify;
+
 .player-card {
   position: relative;
   max-height: 20vh;
@@ -351,7 +354,7 @@ export default {
   }
 }
 
-@media (max-width: 600px) {
+@media #{map.get(vuetify.$display-breakpoints, 'xs')} {
   .player-card {
     max-height: 10vh;
     width: calc(10vh / 1.45);

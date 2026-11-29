@@ -1127,19 +1127,23 @@ export default {
 </script>
 
 <style lang="scss" scoped>
+@use 'sass:map';
+@use 'vuetify/settings' as vuetify;
+
 ////////////
 // Styles //
 ////////////
 #game-view-wrapper {
   color: rgb(var(--v-theme-text-light));
   width: 100%;
-  height: 100%;
+  height: 100vh;
   background-image: url('/img/game/board-background.webp');
   background-size: cover;
   background-position: center;
   display: grid;
   grid-template-columns: repeat(8, 1fr);
-  grid-template-rows: 15vh 5vh 55vh 5vh 20vh;
+  // Score rows grow to fit their text; the field takes what is left
+  grid-template-rows: 15vh minmax(5vh, auto) minmax(0, 1fr) minmax(5vh, auto) 20vh;
   grid-template-areas:
     'opp-hand opp-hand opp-hand opp-hand opp-hand opp-hand opp-hand opp-hand'
     'decks decks opp-score opp-score opp-score opp-score history history'
@@ -1182,9 +1186,8 @@ export default {
       position: relative;
       height: 100%;
       width: 100%;
-      // Hang the cards from the top edge, as if held across the table: whatever doesn't fit in
-      // the strip runs off the top of the screen instead of covering the opponent's score
-      transform: rotate(180deg);
+      // Upright cards hang from the top edge, overflowing off screen instead of onto the score
+      align-items: flex-end;
     }
   }
 }
@@ -1365,10 +1368,12 @@ export default {
   #history {
     background-color: rgba(var(--v-theme-history-panel), 0.65);
     color: rgb(var(--v-theme-text-dark));
+    // Logs fill the room under the title
     & #history-logs {
       overflow: auto;
       overflow-wrap: anywhere;
-      height: 85%;
+      flex: 1 1 0;
+      min-height: 0;
       font-size: 0.75em;
       letter-spacing: 0.25px;
       font-family: var(--font-body-serif);
@@ -1396,7 +1401,6 @@ export default {
     }
     #history {
       & #history-logs {
-        height: 85%;
         width: 100%;
         margin: 0 auto;
         overflow: auto;
@@ -1421,7 +1425,9 @@ export default {
 #player-field {
   position: relative;
   width: 100%;
-  height: 29vh;
+  // Both sides share the field's height
+  flex: 1 1 0;
+  min-height: 0;
   display: flex;
   flex-direction: row;
   align-items: center;
@@ -1441,6 +1447,8 @@ export default {
     flex-direction: row;
     max-height: 20vh;
     width: calc(20vh / 1.75);
+    // Let point cards overlap on narrow screens instead of running off screen
+    min-width: 0;
     margin: 3px;
     position: relative;
 
@@ -1545,9 +1553,10 @@ export default {
 }
 
 /* Mobile styling overrides */
-@media (max-width: 600px) {
+@media #{map.get(vuetify.$display-breakpoints, 'xs')} {
   #game-view-wrapper {
-    grid-template-rows: bh(7) bh(5) bh(50) bh(20) bh(5) bh(13);
+    height: bh(100);
+    grid-template-rows: bh(7) minmax(bh(5), auto) minmax(0, 1fr) bh(20) minmax(bh(5), auto) bh(13);
     grid-template-areas:
       'opp-hand opp-hand opp-hand opp-hand opp-hand opp-hand opp-hand opp-hand'
       'opp-score opp-score opp-score opp-score opp-score opp-score opp-score opp-score'
@@ -1597,7 +1606,7 @@ export default {
   }
 }
 
-@media (max-width: 960px) and (orientation: landscape) {
+@media #{map.get(vuetify.$display-breakpoints, 'sm-and-down')} and (orientation: landscape) {
   #player-score {
     margin-top: -16px;
   }
