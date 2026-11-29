@@ -93,6 +93,39 @@ describe('Opponent hand slot keys', () => {
     expect(before).not.toContain(keys()[2]);
   });
 
+  it('Keeps every key when a revealed hand is turned face down again, so it flips back in place', () => {
+    store.updateGame(gameWith([ hidden(), hidden(), hidden() ]));
+    store.updateGame(gameWith([ revealed(1, 1, 2), revealed(2, 13, 3), revealed(3, 7, 0) ]));
+    const before = keys();
+
+    // Losing the glasses hides the whole hand again; no card has left it
+    store.updateGame(gameWith([ hidden(), hidden(), hidden() ]));
+
+    expect(keys()).toEqual(before);
+  });
+
+  it('Keeps a card that stays public in its own slot while the rest are turned face down', () => {
+    // A fully revealed hand is sorted by rank, so these are listed in that order
+    store.updateGame(gameWith([ revealed(1, 1, 2), revealed(3, 7, 0), revealed(2, 13, 3) ]));
+    const before = keys();
+
+    // The seven was revealed for good, so it stays face up when the glasses go
+    store.updateGame(gameWith([ hidden(), revealed(3, 7, 0), hidden() ]));
+
+    expect(keys()).toEqual(before);
+  });
+
+  it('Releases a face-up card that leaves the hand while the rest are turned face down', () => {
+    store.updateGame(gameWith([ revealed(1, 1, 2), revealed(2, 13, 3), revealed(3, 7, 0) ]));
+    const before = keys();
+
+    // The opponent plays one of their revealed cards and the glasses go with it
+    store.updateGame(gameWith([ hidden(), hidden() ]));
+
+    expect(keys()).toHaveLength(2);
+    keys().forEach((key) => expect(before).not.toContain(key));
+  });
+
   it('Keeps a revealed cards key while the cards around it leave', () => {
     store.updateGame(gameWith([ revealed(1, 1, 2), hidden(), hidden() ]));
     const [ aceKey ] = keys();

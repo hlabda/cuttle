@@ -551,7 +551,8 @@ export const useGameStore = defineStore('game', () => {
    * So the slots are carried instead. A card that was already in the hand keeps the slot it held,
    * which covers the cards that stay put while others leave. Everything else -- a card that has
    * just been revealed, or just been drawn -- takes a slot that held a face-down card, which is
-   * what lets a revealed card keep the node its placeholder occupied. Slots left over belonged to
+   * what lets a revealed card keep the node its placeholder occupied, and a hand turned face down
+   * again keeps its slots too. Slots left over belonged to
    * cards that are now gone, and releasing them is what animates those cards out of the hand.
    */
   function assignHandKeys(previousHand, nextHand) {
@@ -566,8 +567,12 @@ export const useGameStore = defineStore('game', () => {
       return null;
     });
     // Read the free keys out before assigning any, since a hand can be rebuilt from its own cards
-    const freeKeys = previousHand
-      .filter(({ isHidden, handKey }) => isHidden && handKey !== undefined && !taken.has(handKey))
+    const vacated = previousHand.filter(({ handKey }) => handKey !== undefined && !taken.has(handKey));
+    // A hand turned face down (e.g. glasses lost) reuses every vacated slot, so its cards flip back
+    const unkeyedCount = keptKeys.filter((key) => key === null).length;
+    const turnedOver = vacated.some(({ isHidden }) => !isHidden) && unkeyedCount === vacated.length;
+    const freeKeys = vacated
+      .filter(({ isHidden }) => turnedOver || isHidden)
       .map(({ handKey }) => handKey);
     nextHand.forEach((card, index) => {
       card.handKey = keptKeys[index] ?? freeKeys.shift() ?? `opponent_hand_${nextHandKey++}`;
