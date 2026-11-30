@@ -740,8 +740,10 @@ export default {
     showOpponentHand() {
       return this.gameStore.showOpponentHand;
     },
+    // On a phone a hidden card takes the same slot as a revealed one, so when the hand is revealed
+    // each card flips where it sits instead of the whole strip resizing and sliding sideways
     opponentHandCardClass() {
-      return this.showOpponentHand ?
+      return this.showOpponentHand || this.$vuetify.display.xs ?
         'opponent-hand-card-revealed' :
         'opponent-card-back-wrapper opponent-hand-card mx-2';
     },
