@@ -132,3 +132,121 @@ describe('Revealed cards', () => {
     });
   });
 });
+
+/**
+ * Glasses flip the opponent's hidden cards over where they sit. A card that is already face up, and
+ * every card around it, keeps its element, its slot and its size the whole time, so nothing slides
+ * sideways during the flip or after it.
+ */
+describe('Opponent hand slots when glasses reveal the hand', () => {
+  const OPPONENT_HAND_CARD = '[data-opponent-hand-card]';
+  // Flips and the hand's own enter/leave transitions, which move cards until they finish
+  const ANIMATING_CARD = '#opponent-hand-cards [class*="-enter-active"], #opponent-hand-cards [class*="-leave-active"]';
+  // Any card flip, whether the face turns in, or turns out and then back in
+  const FLIPPING_CARD = '#opponent-hand-cards [class*="flip-enter-active"], #opponent-hand-cards [class*="flip-leave-active"]';
+
+  const slotOf = (card) => {
+    const { left, top, width, height } = card.getBoundingClientRect();
+    return { left, top, width, height };
+  };
+
+  // Reduce Motion turns every duration to 0, which would leave no flip to watch
+  function useFullLengthAnimations() {
+    cy.document().then((doc) => {
+      doc.documentElement.style.setProperty('--duration-slow', '1s');
+    });
+  }
+
+  function expectSameSlot(slot, slotBefore, description) {
+    Object.entries(slotBefore).forEach(([ side, before ]) => {
+      expect(slot[side], `${description} ${side}`).to.be.closeTo(before, 1);
+    });
+  }
+
+  [
+    { screen: 'phone', width: 375, height: 812 },
+    { screen: 'desktop', width: 1920, height: 1080 },
+  ].forEach(({ screen, width, height }) => {
+    it(`Keeps every opponent card in its slot through the reveal on ${screen}`, () => {
+      cy.viewport(width, height);
+      cy.setupGameAsP0();
+      cy.loadGameFixture(0, {
+        p0Hand: [ Card.EIGHT_OF_SPADES, Card.ACE_OF_CLUBS ],
+        p0Points: [],
+        p0FaceCards: [],
+        p1Hand: [ Card.KING_OF_HEARTS, Card.THREE_OF_CLUBS, Card.NINE_OF_DIAMONDS, Card.SIX_OF_SPADES ],
+        p1Points: [],
+        p1FaceCards: [],
+        // Both players have already seen the king, so it is face up among the hidden cards
+        revealedCards: [ Card.KING_OF_HEARTS ],
+      });
+      useFullLengthAnimations();
+      cy.get('[data-opponent-hand-card=""]').should('have.length', 3);
+      cy.get('[data-opponent-hand-card=13-2]').should('exist');
+      cy.get(ANIMATING_CARD).should('not.exist');
+
+      cy.get(OPPONENT_HAND_CARD).then(($cardsBefore) => {
+        const cardsBefore = $cardsBefore.toArray();
+        const slotsBefore = cardsBefore.map(slotOf);
+        // Named by what they showed before the glasses, so the king is easy to spot in a failure
+        const names = cardsBefore.map((card, index) =>
+          `opponent hand card ${index} (${card.getAttribute('data-opponent-hand-card') || 'hidden'})`,
+        );
+        expect(names.some((name) => name.includes('13-2')), 'the face-up king is tracked').to.eq(true);
+        // Every frame from before the glasses until the flips finish: each card's slot, and
+        // whether a flip was running in that frame
+        const frames = [];
+
+        cy.window().then((win) => {
+          const record = () => {
+            frames.push({
+              slots: cardsBefore.map(slotOf),
+              flipping: Boolean(win.document.querySelector(FLIPPING_CARD)),
+            });
+            if (!win.__stopRecordingSlots) {
+              win.requestAnimationFrame(record);
+            }
+          };
+          win.__stopRecordingSlots = false;
+          record();
+        });
+
+        // Player plays the eight of spades as glasses
+        cy.get('[data-player-hand-card=8-3]').click();
+        cy.get('[data-move-choice=faceCard]').click();
+        cy.get('[data-opponent-hand-card=""]').should('not.exist');
+        cy.get(ANIMATING_CARD).should('not.exist');
+        cy.window().then((win) => {
+          win.__stopRecordingSlots = true;
+        });
+
+        cy.then(() => {
+          expect(frames.some(({ flipping }) => flipping), 'saw the cards flipping').to.eq(true);
+          // One check per card: the furthest it strayed from its slot in any frame
+          cardsBefore.forEach((_card, index) => {
+            let worst = { drift: 0, side: 'left', frame: 0, flipping: false };
+            frames.forEach(({ slots, flipping }, frame) => {
+              Object.entries(slotsBefore[index]).forEach(([ side, before ]) => {
+                const drift = Math.abs(slots[index][side] - before);
+                if (drift > worst.drift) {
+                  worst = { drift, side, frame, flipping };
+                }
+              });
+            });
+            const where = `${worst.side} in frame ${worst.frame}${worst.flipping ? ', while flipping' : ''}`;
+            expect(worst.drift, `${names[index]} furthest from its slot (${where})`).to.be.at.most(1);
+          });
+        });
+
+        cy.get(OPPONENT_HAND_CARD).then(($cardsAfter) => {
+          const cardsAfter = $cardsAfter.toArray();
+          expect(cardsAfter).to.have.length(cardsBefore.length);
+          cardsAfter.forEach((card, index) => {
+            expect(card, `${names[index]} keeps its element`).to.equal(cardsBefore[index]);
+            expectSameSlot(slotOf(card), slotsBefore[index], `${names[index]} after the reveal`);
+          });
+        });
+      });
+    });
+  });
+});

@@ -481,4 +481,67 @@ describe('FOURS', () => {
       cy.get('[data-cy=submit-four-dialog]').should('not.be.disabled');
     });
   });
+
+  /**
+   * A card a four discards slides up out of the opponent's hand as it fades. Following the same
+   * element frame by frame catches a card that only fades in place, or that jumps to its final spot
+   * and then fades, which a check of the end state or of the leave class alone would miss.
+   */
+  describe('Opponent discard animation', () => {
+    [
+      { screen: 'phone', width: 375, height: 812 },
+      { screen: 'desktop', width: 1920, height: 1080 },
+    ].forEach(({ screen, width, height }) => {
+      it(`Slides the opponent's discarded card out of their hand on ${screen}`, () => {
+        cy.viewport(width, height);
+        cy.setupGameAsP0();
+        cy.loadGameFixture(0, {
+          p0Hand: [ Card.FOUR_OF_CLUBS ],
+          p0Points: [],
+          p0FaceCards: [],
+          p1Hand: [ Card.ACE_OF_HEARTS ],
+          p1Points: [],
+          p1FaceCards: [],
+        });
+        // Reduce Motion turns every duration to 0, which would leave no slide to watch
+        cy.document().then((doc) => {
+          doc.documentElement.style.setProperty('--duration-slow', '1s');
+        });
+
+        cy.playOneOffAndResolveAsPlayer(Card.FOUR_OF_CLUBS);
+
+        // The ace is shown in the opponent's hand, then leaves it once the four resolves
+        cy.get('[data-opponent-hand-card=1-2]').then(([ discardedCard ]) => {
+          cy.window().then((win) => {
+            const tops = [];
+            const track = () => {
+              if (discardedCard.isConnected) {
+                tops.push(discardedCard.getBoundingClientRect().top);
+                win.requestAnimationFrame(track);
+              }
+            };
+            track();
+            cy.wrap(tops).as('discardedCardTops');
+          });
+
+          cy.get('[data-opponent-hand-card]').should('not.exist');
+          cy.then(() => {
+            expect(discardedCard.isConnected, 'discarded card is gone').to.eq(false);
+          });
+        });
+        cy.get('@discardedCardTops').then((tops) => {
+          const [ start ] = tops;
+          const end = tops.at(-1);
+          const distance = end - start;
+          expect(Math.abs(distance), 'discarded card moves vertically as it leaves').to.be.greaterThan(10);
+          // A slide passes through the middle of its path; a jump goes straight from start to end
+          const passesThroughMiddle = tops.some((top) => {
+            const progress = (top - start) / distance;
+            return progress > 0.25 && progress < 0.75;
+          });
+          expect(passesThroughMiddle, 'discarded card slides through the middle of its path').to.eq(true);
+        });
+      });
+    });
+  });
 });

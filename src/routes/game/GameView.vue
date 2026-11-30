@@ -88,7 +88,7 @@
                         :rank="card.rank ?? undefined"
                         :is-revealed="card.isRevealed"
                         :data-opponent-hand-card="card.isHidden ? '' : `${card.rank}-${card.suit}`"
-                        :class="opponentHandCardClass"
+                        class="opponent-hand-card"
                       />
                     </TransitionGroup>
                   </v-slide-group>
@@ -106,7 +106,7 @@
                     :rank="card.rank ?? undefined"
                     :is-revealed="card.isRevealed"
                     :data-opponent-hand-card="card.isHidden ? '' : `${card.rank}-${card.suit}`"
-                    :class="opponentHandCardClass"
+                    class="opponent-hand-card"
                   />
                 </TransitionGroup>
               </div>
@@ -737,16 +737,6 @@ export default {
       }
       return null;
     },
-    showOpponentHand() {
-      return this.gameStore.showOpponentHand;
-    },
-    // On a phone a hidden card takes the same slot as a revealed one, so when the hand is revealed
-    // each card flips where it sits instead of the whole strip resizing and sliding sideways
-    opponentHandCardClass() {
-      return this.showOpponentHand || this.$vuetify.display.xs ?
-        'opponent-hand-card-revealed' :
-        'opponent-card-back-wrapper opponent-hand-card mx-2';
-    },
   },
   watch: {
     logs: function () {
@@ -1179,8 +1169,11 @@ export default {
     height: 100%;
     background: rgba(0, 0, 0, 0.46);
 
-    & .opponent-hand-card-revealed {
-      transform: scale(0.8);
+    // Hidden and revealed cards take the same slot, so revealing the hand flips each card where it
+    // sits instead of resizing the hand and sliding the cards sideways. The scale property, rather
+    // than a transform, leaves transform free for the slide a card makes entering or leaving the hand
+    & .opponent-hand-card {
+      scale: 0.8;
     }
     & .opponent-hand-wrapper {
       display: flex;
@@ -1189,17 +1182,6 @@ export default {
       height: 100%;
       width: 100%;
       transform: rotate(180deg);
-
-      & .opponent-card-back-wrapper {
-        height: 90%;
-        width: 7vw;
-        display: inline-block;
-        position: relative;
-        & .opponent-card-back {
-          height: 100%;
-          width: 100%;
-        }
-      }
     }
   }
 }
