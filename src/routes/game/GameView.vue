@@ -71,7 +71,8 @@
               <div id="opponent-hand-cards" class="d-flex justify-center align-start">
                 <!--
                   One GameCard per card whether the hand is hidden or revealed. Keying on handKey keeps
-                  each card on the same node as it is revealed or concealed, so it flips in place
+                  each card on the same node as it is revealed or concealed, so it flips in place.
+                  A spectator sees every card face up, so nothing flips and each card keys on its id
                 -->
                 <div v-if="$vuetify.display.xs" class="opponent-hand-wrapper">
                   <!--
@@ -82,7 +83,7 @@
                     <TransitionGroup :name="Transitions.SLIDE_UP">
                       <GameCard
                         v-for="card in gameStore.opponent.hand"
-                        :key="card.handKey"
+                        :key="isSpectating ? card.id : card.handKey"
                         :suit="card.suit ?? undefined"
                         :rank="card.rank ?? undefined"
                         :is-revealed="card.isRevealed"
@@ -100,7 +101,7 @@
                 >
                   <GameCard
                     v-for="card in gameStore.opponent.hand"
-                    :key="card.handKey"
+                    :key="isSpectating ? card.id : card.handKey"
                     :suit="card.suit ?? undefined"
                     :rank="card.rank ?? undefined"
                     :is-revealed="card.isRevealed"
