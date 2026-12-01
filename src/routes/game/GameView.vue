@@ -72,7 +72,7 @@
                 <!-- One list for hidden and revealed cards. handKey keeps a card on the same node when revealed -->
                 <div v-if="$vuetify.display.xs" class="opponent-hand-wrapper">
                   <!-- No v-slide-group-item: it renders no element, so the cards couldn't animate -->
-                  <v-slide-group :show-arrows="true">
+                  <v-slide-group :show-arrows="true" :class="{ 'fit-hidden-hand': !showOpponentHand }">
                     <TransitionGroup :name="Transitions.SLIDE_UP">
                       <GameCard
                         v-for="card in gameStore.opponent.hand"
@@ -1179,6 +1179,11 @@ export default {
     }
     & :deep(.v-slide-group__container) {
       padding-block: 32px;
+    }
+    // Like main, card backs shrink to fit the strip instead of scrolling until the whole hand is shown
+    & .fit-hidden-hand :deep(.v-slide-group__content) {
+      flex-shrink: 1;
+      min-width: 0;
     }
     & .opponent-hand-wrapper {
       display: flex;
