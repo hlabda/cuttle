@@ -20,7 +20,7 @@ for (const [ width, height ] of [ [ 1280, 800 ], [ 390, 844 ] ]) {
       cy.setupGameAsP0();
     });
 
-    it('Flips both ways on the same upright, fixed-size card slots', () => {
+    it('Flips both ways on the same fixed-size card slots', () => {
       cy.loadGameFixture(0, fixture);
       cy.get(hiddenCards).should('have.length', 3);
       cy.get(`${cards} .opponent-card-back`).should('have.length', 3);
@@ -50,7 +50,6 @@ for (const [ width, height ] of [ [ 1280, 800 ], [ 390, 844 ] ]) {
         cy.get(`${cards} .face-card`).should('have.length', 3);
         cy.get('.opponent-card-flip-enter-active, .opponent-card-flip-leave-active').should('not.exist');
         checkSlots();
-        cy.get('.opponent-hand-wrapper').should('have.css', 'transform', 'none');
 
         cy.loadGameFixture(0, fixture);
         cy.get(hiddenCards).should('have.length', 3);

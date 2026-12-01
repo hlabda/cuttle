@@ -1181,6 +1181,8 @@ export default {
       position: relative;
       height: 100%;
       width: 100%;
+      // Hang the cards upside down from the top edge, so their corners and eyes stay in view
+      transform: rotate(180deg);
     }
   }
 }
