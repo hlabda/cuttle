@@ -71,7 +71,7 @@
               <div id="opponent-hand-cards" class="d-flex justify-center align-start">
                 <!--
                   One GameCard per card whether the hand is hidden or revealed. Keying on handKey keeps
-                  each card on the same node as it is revealed or concealed, so it flips in place.
+                  each card on the same node as it is revealed, so it flips in place.
                   A spectator sees every card face up, so nothing flips and each card keys on its id
                 -->
                 <div v-if="$vuetify.display.xs" class="opponent-hand-wrapper">
@@ -1174,6 +1174,15 @@ export default {
     // than a transform, leaves transform free for the slide a card makes entering or leaving the hand
     & .opponent-hand-card {
       scale: 0.8;
+    }
+    // On a phone the hand scrolls inside a slide group, which hides anything outside its box. Room
+    // above and below for the 32px slide a card makes entering or leaving the hand, taken back with
+    // a negative margin so nothing else moves, keeps the card in view for the whole slide
+    & :deep(.v-slide-group) {
+      margin-block: -32px;
+    }
+    & :deep(.v-slide-group__container) {
+      padding-block: 32px;
     }
     & .opponent-hand-wrapper {
       display: flex;

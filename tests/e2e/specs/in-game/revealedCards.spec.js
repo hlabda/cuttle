@@ -140,8 +140,10 @@ describe('Revealed cards', () => {
  */
 describe('Opponent hand slots when glasses reveal the hand', () => {
   const OPPONENT_HAND_CARD = '[data-opponent-hand-card]';
-  // Flips and the hand's own enter/leave transitions, which move cards until they finish
-  const ANIMATING_CARD = '#opponent-hand-cards [class*="-enter-active"], #opponent-hand-cards [class*="-leave-active"]';
+  // Flips and the hand's own enter, leave and move transitions, which shift cards until they finish
+  const ANIMATING_CARD = [ '-enter-active', '-leave-active', '-move' ]
+    .map((transitionClass) => `#opponent-hand-cards [class*="${transitionClass}"]`)
+    .join(', ');
   // Any card flip, whether the face turns in, or turns out and then back in
   const FLIPPING_CARD = '#opponent-hand-cards [class*="flip-enter-active"], #opponent-hand-cards [class*="flip-leave-active"]';
 

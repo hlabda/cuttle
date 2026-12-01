@@ -484,10 +484,32 @@ describe('FOURS', () => {
 
   /**
    * A card a four discards slides up out of the opponent's hand as it fades. Following the same
-   * element frame by frame catches a card that only fades in place, or that jumps to its final spot
-   * and then fades, which a check of the end state or of the leave class alone would miss.
+   * element frame by frame catches a card that only fades in place, that jumps to its final spot
+   * and then fades, or that slides out of sight behind the edge of the hand (on a phone the hand
+   * scrolls inside a box that hides whatever leaves it), which a check of the end state or of the
+   * leave class alone would miss.
    */
   describe('Opponent discard animation', () => {
+    // Share of the card left in view inside every ancestor that cuts off what overflows it
+    const visibleShare = (win, card) => {
+      const cardBox = card.getBoundingClientRect();
+      let { left, top, right, bottom } = cardBox;
+      for (let ancestor = card.parentElement; ancestor; ancestor = ancestor.parentElement) {
+        const style = win.getComputedStyle(ancestor);
+        const clips = style.overflowX !== 'visible' || style.overflowY !== 'visible' ||
+          /paint|content|strict/.test(style.contain);
+        if (clips && ancestor !== win.document.documentElement) {
+          const box = ancestor.getBoundingClientRect();
+          left = Math.max(left, box.left);
+          top = Math.max(top, box.top);
+          right = Math.min(right, box.right);
+          bottom = Math.min(bottom, box.bottom);
+        }
+      }
+      const shown = Math.max(0, right - left) * Math.max(0, bottom - top);
+      return shown / (cardBox.width * cardBox.height);
+    };
+
     [
       { screen: 'phone', width: 375, height: 812 },
       { screen: 'desktop', width: 1920, height: 1080 },
@@ -507,6 +529,10 @@ describe('FOURS', () => {
         cy.document().then((doc) => {
           doc.documentElement.style.setProperty('--duration-slow', '1s');
         });
+        // Loading the fixture swaps out the dealt hand; let those cards finish moving first
+        cy.get([ '-enter-active', '-leave-active', '-move' ]
+          .map((transitionClass) => `#opponent-hand-cards [class*="${transitionClass}"]`)
+          .join(', ')).should('not.exist');
 
         cy.playOneOffAndResolveAsPlayer(Card.FOUR_OF_CLUBS);
 
@@ -514,14 +540,19 @@ describe('FOURS', () => {
         cy.get('[data-opponent-hand-card=1-2]').then(([ discardedCard ]) => {
           cy.window().then((win) => {
             const tops = [];
+            const sharesWhileLeaving = [];
             const track = () => {
               if (discardedCard.isConnected) {
                 tops.push(discardedCard.getBoundingClientRect().top);
+                if (discardedCard.classList.contains('slide-up-leave-active')) {
+                  sharesWhileLeaving.push(visibleShare(win, discardedCard));
+                }
                 win.requestAnimationFrame(track);
               }
             };
             track();
             cy.wrap(tops).as('discardedCardTops');
+            cy.wrap(sharesWhileLeaving).as('sharesWhileLeaving');
           });
 
           cy.get('[data-opponent-hand-card]').should('not.exist');
@@ -540,6 +571,10 @@ describe('FOURS', () => {
             return progress > 0.25 && progress < 0.75;
           });
           expect(passesThroughMiddle, 'discarded card slides through the middle of its path').to.eq(true);
+        });
+        cy.get('@sharesWhileLeaving').then((shares) => {
+          expect(shares, 'frames of the slide out').to.not.be.empty;
+          expect(Math.min(...shares), 'share of the card in view while it slides out').to.be.at.least(0.95);
         });
       });
     });
