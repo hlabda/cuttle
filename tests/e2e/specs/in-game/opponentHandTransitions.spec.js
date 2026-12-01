@@ -57,7 +57,12 @@ for (const [ width, height ] of [ [ 1280, 800 ], [ 390, 844 ] ]) {
         cy.get(`${cards} .face-card`).should('not.exist');
         cy.get('.opponent-card-flip-enter-active, .opponent-card-flip-leave-active').should('not.exist');
         checkSlots();
-        cy.then(() => {
+        cy.window().then((win) => {
+          // Reduce Motion turns the flip off, so the faces swap without running any transitions
+          if (win.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            expect(turns).to.deep.equal([]);
+            return;
+          }
           for (const face of [ 'opponent-card-back', 'face-card' ]) {
             for (const phase of [ 'enter-active', 'leave-active' ]) {
               expect(turns.some(({ classes }) => classes.includes(face) && classes.includes(phase))).to.equal(true);
