@@ -28,27 +28,26 @@ function queenCount(player) {
 
 const compareByRankThenSuit = (card1, card2) => card1.rank - card2.rank || card1.suit - card2.suit;
 
-const setPlayers = (player) => {
-  /**
-   * Leaves a hand holding hidden cards in the order the server sent it. Hidden cards have no rank
-   * or suit, so there is no ordering that covers a partly revealed hand: sorting one would compare
-   * the revealed cards to each other while every comparison against a hidden card came back equal,
-   * and adjacent revealed cards would jump position at the moment they were revealed.
-   */
-  const sortCards = (cards) => {
-    if (cards?.some(({ isHidden }) => isHidden)) {
-      return cards;
-    }
-    return cards?.sort(compareByRankThenSuit);
-  };
-
-  return {
-    ...player,
-    hand: sortCards(player.hand)?.map((card) => createGameCard(card)),
-    points: sortCards(player.points)?.map((card) => createGameCard(card)),
-    faceCards: sortCards(player.faceCards)?.map((card) => createGameCard(card)),
-  };
+/**
+ * Leaves a hand holding hidden cards in the order the server sent it. Hidden cards have no rank
+ * or suit, so there is no ordering that covers a partly revealed hand: sorting one would compare
+ * the revealed cards to each other while every comparison against a hidden card came back equal,
+ * and adjacent revealed cards would jump position at the moment they were revealed.
+ */
+const sortCards = (cards) => {
+  if (cards?.some(({ isHidden }) => isHidden)) {
+    return cards;
+  }
+  return cards?.sort(compareByRankThenSuit);
 };
+
+// Hands are left in the server's order here; updateGame sorts them once it knows whose is whose
+const setPlayers = (player) => ({
+  ...player,
+  hand: player.hand?.map((card) => createGameCard(card)),
+  points: sortCards(player.points)?.map((card) => createGameCard(card)),
+  faceCards: sortCards(player.faceCards)?.map((card) => createGameCard(card)),
+});
 
 class GameCard {
   constructor(card) {
@@ -302,6 +301,14 @@ export const useGameStore = defineStore('game', () => {
     passes.value = newGame.passes ?? passes.value;
     const previousOpponentHand = opponent.value?.hand ?? [];
     players.value = newGame.players?.map((player) => setPlayers(player)) ?? players.value;
+    // The opponent's hand keeps the server's order even when it's all face up, so a revealed card
+    // never jumps. Your own hand, and both hands for someone not seated in the game, stay sorted
+    const viewerHasSeat = players.value.some(({ username }) => username === authStore.username);
+    players.value.forEach((handOwner) => {
+      if (!viewerHasSeat || handOwner.username === authStore.username) {
+        handOwner.hand = sortCards(handOwner.hand);
+      }
+    });
     if (opponent.value?.hand) {
       opponent.value.hand = assignHandKeys(previousOpponentHand, opponent.value.hand);
     }
