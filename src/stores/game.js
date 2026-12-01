@@ -575,9 +575,11 @@ export const useGameStore = defineStore('game', () => {
     });
     // Read the free keys out before assigning any, since a hand can be rebuilt from its own cards
     const vacated = previousHand.filter(({ handKey }) => handKey !== undefined && !taken.has(handKey));
-    // A hand turned face down (e.g. by a fixture) reuses every vacated slot, so its cards flip back
-    const unkeyedCount = keptKeys.filter((key) => key === null).length;
-    const turnedOver = vacated.some(({ isHidden }) => !isHidden) && unkeyedCount === vacated.length;
+    // A hand turned face down (e.g. by a fixture) reuses its vacated slots, but only for face-down cards
+    const unkeyed = nextHand.filter((card, index) => keptKeys[index] === null);
+    const turnedOver = vacated.some(({ isHidden }) => !isHidden)
+      && unkeyed.length === vacated.length
+      && unkeyed.every(({ isHidden }) => isHidden);
     const freeKeys = vacated
       .filter(({ isHidden }) => turnedOver || isHidden)
       .map(({ handKey }) => handKey);

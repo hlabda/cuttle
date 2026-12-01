@@ -196,6 +196,17 @@ describe('Opponent hand slot keys', () => {
     keys().forEach((key) => expect(before).not.toContain(key));
   });
 
+  it('Gives a new key to a face-up card that replaces another face-up card', () => {
+    store.updateGame(gameWith([ revealed(1, 1, 2), revealed(2, 13, 3) ]));
+    const [ aceKey, kingKey ] = keys();
+
+    // The king leaves and a different face-up card arrives in the same update
+    store.updateGame(gameWith([ revealed(1, 1, 2), revealed(3, 12, 0) ]));
+
+    expect(keys()[0]).toBe(aceKey);
+    expect(keys()[1]).not.toBe(kingKey);
+  });
+
   it('Keeps a revealed cards key while the cards around it leave', () => {
     store.updateGame(gameWith([ revealed(1, 1, 2), hidden(), hidden() ]));
     const [ aceKey ] = keys();
