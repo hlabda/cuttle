@@ -1,7 +1,7 @@
 # Opponent-hand reproduction and acceptance checklist
 
 Prepared for T1 / Ahmad, 2026-11-24.
-Baseline: cdb0dcd8. Scope: issue #1290. #1096 was closed as its duplicate.
+Baseline: cdb0dcd8. Scope: the opponent-hand flip issue. #1096 was closed as its duplicate.
 These are development-only game-state fixtures, not a completed animation fix.
 
 ## Reproduce
@@ -64,6 +64,6 @@ The baseline template uses separate visibility branches and SLIDE_UP/SLIDE_DOWN.
 The new fixture files have structural validation; each new scenario still needs
 an in-app/Cypress execution before being reported as passed.
 
-The maintainer has not replied to T1's #1290 comment as of this check. Preserve
+The maintainer has not replied to T1's issue comment as of this check. Preserve
 current revealed-card semantics unless maintainers explicitly request otherwise.
 Review and understand these artifacts before submitting upstream.
