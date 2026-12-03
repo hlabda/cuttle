@@ -86,6 +86,7 @@ const createGameCard = (card) => {
 
 export const useGameStore = defineStore('game', () => {
   // State
+  let pendingSpectateLoads = 0;
   const id = ref(null);
   const chat = ref([]);
   const deck = ref([]);
@@ -744,7 +745,6 @@ export const useGameStore = defineStore('game', () => {
       });
     });
   }
-  let pendingSpectateLoads = 0;
   async function requestSpectate(gameId, gameStateIndex = 0, route = null) {
     const slug = `${gameId}/spectate?gameStateIndex=${gameStateIndex}`;
     pendingSpectateLoads++;
