@@ -285,7 +285,7 @@ export const useGameStore = defineStore('game', () => {
    * Everything that describes the position on screen. A spectator paused behind the live edge skips
    * this, so incoming moves can't redraw the board they deliberately stopped on.
    */
-  function updateBoard(newGame, { isSpectating = gameHistoryStore.isSpectating } = {}) {
+  function updateBoard(newGame) {
     const wasShowingOpponentHand = showOpponentHand.value;
     lastEventChange.value = newGame.lastEvent?.change ?? null;
     lastEventOneOffRank.value = newGame.lastEvent?.oneOff?.rank ?? null;
@@ -307,7 +307,7 @@ export const useGameStore = defineStore('game', () => {
       players.value = newGame.players.map((player) => setPlayers(player));
       // A seated player sees the opponent's hand in the server's order, so a revealed card never
       // jumps. Their own hand, and both hands for a spectator, stay sorted
-      const isSeated = !isSpectating && myPNum.value !== null;
+      const isSeated = !gameHistoryStore.isSpectating && pendingSpectateLoads === 0 && myPNum.value !== null;
       const turnedFaceDown = wasShowingOpponentHand && !showOpponentHand.value;
       // Both hands get keys, since a spectator's opponent can switch seats once the spectate url loads
       players.value.forEach((player, pNum) => {
@@ -344,8 +344,8 @@ export const useGameStore = defineStore('game', () => {
     gameHistoryStore.matchGames = newGame.matchGames ?? gameHistoryStore.matchGames;
   }
   // Board first, so the fields that read myPNum (and therefore status) still see the previous status
-  function updateGame(newGame, options) {
-    updateBoard(newGame, options);
+  function updateGame(newGame) {
+    updateBoard(newGame);
     updateGameMetadata(newGame);
   }
   function opponentJoined(newPlayer) {
@@ -744,12 +744,14 @@ export const useGameStore = defineStore('game', () => {
       });
     });
   }
+  let pendingSpectateLoads = 0;
   async function requestSpectate(gameId, gameStateIndex = 0, route = null) {
     const slug = `${gameId}/spectate?gameStateIndex=${gameStateIndex}`;
+    pendingSpectateLoads++;
     try {
       resetState();
       const res = await makeSocketRequest(slug, {}, 'POST', true);
-      updateGame(res.body.game, { isSpectating: true });
+      updateGame(res.body.game);
       // Follow a live game only when entering at its latest state, matching the index the server
       // defaults to. A link to an earlier move, a finished game, or a reconnect while paused all
       // land paused where they asked to be. The route hasn't committed yet during the spectate
@@ -757,7 +759,8 @@ export const useGameStore = defineStore('game', () => {
       const isValidGameStateIndex = Number.isInteger(gameStateIndex) && gameStateIndex >= -1;
       const entersAtLiveEdge = !isValidGameStateIndex || gameStateIndex === -1;
       gameHistoryStore.isPlaying = status.value === GameStatus.STARTED && entersAtLiveEdge;
-      return handleInGameEvents(res.body, route);
+      // The event handler can update the board again before the route commits.
+      return await handleInGameEvents(res.body, route);
     } catch (err) {
       if (authStore.mustReauthenticate) {
         id.value = gameId;
@@ -769,6 +772,8 @@ export const useGameStore = defineStore('game', () => {
       }
       const message = err?.message ?? err?.body?.message ?? err ?? `Unable to spectate game ${gameId}`;
       throw new Error(message);
+    } finally {
+      pendingSpectateLoads--;
     }
   }
   async function requestSpectateLeave() {
