@@ -285,7 +285,7 @@ export const useGameStore = defineStore('game', () => {
    * Everything that describes the position on screen. A spectator paused behind the live edge skips
    * this, so incoming moves can't redraw the board they deliberately stopped on.
    */
-  function updateBoard(newGame) {
+  function updateBoard(newGame, { isSpectating = gameHistoryStore.isSpectating } = {}) {
     const wasShowingOpponentHand = showOpponentHand.value;
     lastEventChange.value = newGame.lastEvent?.change ?? null;
     lastEventOneOffRank.value = newGame.lastEvent?.oneOff?.rank ?? null;
@@ -307,7 +307,7 @@ export const useGameStore = defineStore('game', () => {
       players.value = newGame.players.map((player) => setPlayers(player));
       // A seated player sees the opponent's hand in the server's order, so a revealed card never
       // jumps. Their own hand, and both hands for a spectator, stay sorted
-      const isSeated = !gameHistoryStore.isSpectating && myPNum.value !== null;
+      const isSeated = !isSpectating && myPNum.value !== null;
       const turnedFaceDown = wasShowingOpponentHand && !showOpponentHand.value;
       // Both hands get keys, since a spectator's opponent can switch seats once the spectate url loads
       players.value.forEach((player, pNum) => {
@@ -344,8 +344,8 @@ export const useGameStore = defineStore('game', () => {
     gameHistoryStore.matchGames = newGame.matchGames ?? gameHistoryStore.matchGames;
   }
   // Board first, so the fields that read myPNum (and therefore status) still see the previous status
-  function updateGame(newGame) {
-    updateBoard(newGame);
+  function updateGame(newGame, options) {
+    updateBoard(newGame, options);
     updateGameMetadata(newGame);
   }
   function opponentJoined(newPlayer) {
@@ -749,7 +749,7 @@ export const useGameStore = defineStore('game', () => {
     try {
       resetState();
       const res = await makeSocketRequest(slug, {}, 'POST', true);
-      updateGame(res.body.game);
+      updateGame(res.body.game, { isSpectating: true });
       // Follow a live game only when entering at its latest state, matching the index the server
       // defaults to. A link to an earlier move, a finished game, or a reconnect while paused all
       // land paused where they asked to be. The route hasn't committed yet during the spectate
